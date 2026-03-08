@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Content Pipeline</title>
+  <link rel="stylesheet" href="/static/tailwind.css">
+  <style>
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    .step-indicator { transition: all 0.3s ease; }
+    .step-indicator.active { transform: scale(1.1); }
+    .fade-in { animation: fadeIn 0.4s ease-in; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .pulse { animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    .progress-bar { transition: width 0.5s ease; }
+    textarea:focus, input:focus, select:focus { outline: none; box-shadow: 0 0 0 2px rgba(124,106,247,0.5); }
+    .upload-zone { border: 2px dashed #30363d; transition: all 0.2s; }
+    .upload-zone:hover, .upload-zone.dragover { border-color: #7c6af7; background: rgba(124,106,247,0.05); }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #161b22; }
+    ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+  </style>
+</head>
+<body class="bg-bg text-white min-h-screen">
+
+  <!-- ─── Header ─── -->
+  <header class="bg-surface border-b border-border px-6 py-4">
+    <div class="max-w-6xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-accent flex items-center justify-center text-lg">⚡</div>
+        <div>
+          <h1 class="text-lg font-bold">AI Content Pipeline</h1>
+          <p class="text-xs text-gray-500">PowerPoint → Narrated Video</p>
+        </div>
+      </div>
+      <div id="sessionBadge" class="hidden text-xs bg-bg px-3 py-1 rounded-full border border-border text-gray-400">
+        Session: <span id="sessionIdDisplay"></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ─── Step Indicators ─── -->
+  <nav class="bg-surface border-b border-border">
+    <div class="max-w-6xl mx-auto px-6 py-3 flex items-center gap-2 overflow-x-auto">
+      <div id="step1Ind" class="step-indicator flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-accent/20 text-accent border border-accent/30">
+        <span class="w-5 h-5 rounded-full bg-accent text-white flex items-center justify-center text-[10px] font-bold">1</span>
+        Upload
+      </div>
+      <div class="text-gray-600">→</div>
+      <div id="step2Ind" class="step-indicator flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-bg text-gray-500 border border-border">
+        <span class="w-5 h-5 rounded-full bg-bg text-gray-500 flex items-center justify-center text-[10px] font-bold border border-border">2</span>
+        Modules
+      </div>
+      <div class="text-gray-600">→</div>
+      <div id="step3Ind" class="step-indicator flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-bg text-gray-500 border border-border">
+        <span class="w-5 h-5 rounded-full bg-bg text-gray-500 flex items-center justify-center text-[10px] font-bold border border-border">3</span>
+        Processing
+      </div>
+      <div class="text-gray-600">→</div>
+      <div id="step4Ind" class="step-indicator flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-bg text-gray-500 border border-border">
+        <span class="w-5 h-5 rounded-full bg-bg text-gray-500 flex items-center justify-center text-[10px] font-bold border border-border">4</span>
+        Review Notes
+      </div>
+      <div class="text-gray-600">→</div>
+      <div id="step5Ind" class="step-indicator flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-bg text-gray-500 border border-border">
+        <span class="w-5 h-5 rounded-full bg-bg text-gray-500 flex items-center justify-center text-[10px] font-bold border border-border">5</span>
+        Generate
+      </div>
+      <div class="text-gray-600">→</div>
+      <div id="step6Ind" class="step-indicator flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-bg text-gray-500 border border-border">
+        <span class="w-5 h-5 rounded-full bg-bg text-gray-500 flex items-center justify-center text-[10px] font-bold border border-border">6</span>
+        Download
+      </div>
+    </div>
+  </nav>
+
+  <!-- ─── Main Content ─── -->
+  <main class="max-w-6xl mx-auto px-6 py-8">
+
+    <!-- ═══ STEP 1: Upload ═══ -->
+    <section id="step1" class="fade-in">
+      <div class="text-center mb-8">
+        <h2 class="text-2xl font-bold mb-2">Upload Your Presentation</h2>
+        <p class="text-gray-400">Upload a PPTX file and optional reference material for content gap analysis</p>
+      </div>
+
+      <div class="max-w-2xl mx-auto space-y-6">
+        <!-- PPTX Upload -->
+        <div>
+          <label class="block text-sm font-medium text-gray-300 mb-2">PowerPoint File <span class="text-danger">*</span></label>
+          <div id="pptxDropZone" class="upload-zone rounded-xl p-8 text-center cursor-pointer"
+               onclick="document.getElementById('pptxInput').click()">
+            <div id="pptxPlaceholder">
+              <div class="text-4xl mb-3">📄</div>
+              <p class="text-gray-400 mb-1">Drag & drop your .pptx file here</p>
+              <p class="text-gray-500 text-sm">or click to browse</p>
+            </div>
+            <div id="pptxSelected" class="hidden">
+              <div class="text-4xl mb-3">✅</div>
+              <p class="text-success font-medium" id="pptxFileName"></p>
+              <p class="text-gray-500 text-sm" id="pptxFileSize"></p>
+            </div>
+          </div>
+          <input type="file" id="pptxInput" accept=".pptx" class="hidden" onchange="handlePptxSelect(this)">
+        </div>
+
+        <!-- Reference Material -->
+        <div>
+          <label class="block text-sm font-medium text-gray-300 mb-2">Reference Material <span class="text-gray-500">(optional — PDF, MD, TXT)</span></label>
+          <div id="refDropZone" class="upload-zone rounded-xl p-6 text-center cursor-pointer"
+               onclick="document.getElementById('refInput').click()">
+            <div id="refPlaceholder">
+              <div class="text-3xl mb-2">📚</div>
+              <p class="text-gray-400 text-sm">Upload book draft or reference document for gap analysis</p>
+            </div>
+            <div id="refSelected" class="hidden">
+              <div class="text-3xl mb-2">✅</div>
+              <p class="text-success font-medium text-sm" id="refFileName"></p>
+            </div>
+          </div>
+          <input type="file" id="refInput" accept=".pdf,.md,.txt,.docx" class="hidden" onchange="handleRefSelect(this)">
+        </div>
+
+        <!-- Logo Upload -->
+        <div>
+          <label class="block text-sm font-medium text-gray-300 mb-2">Company / Brand Logo <span class="text-gray-500">(optional — PNG, JPG, SVG)</span></label>
+          <div id="logoDropZone" class="upload-zone rounded-xl p-6 text-center cursor-pointer"
+               onclick="document.getElementById('logoInput').click()">
+            <div id="logoPlaceholder">
+              <div class="text-3xl mb-2">🏷️</div>
+              <p class="text-gray-400 text-sm">Upload a logo to add to your slides</p>
+            </div>
+            <div id="logoSelected" class="hidden flex items-center justify-center gap-3">
+              <img id="logoPreviewImg" class="h-10 rounded" src="" alt="logo preview">
+              <p class="text-success font-medium text-sm" id="logoFileName"></p>
+            </div>
+          </div>
+          <input type="file" id="logoInput" accept=".png,.jpg,.jpeg,.svg,.webp" class="hidden" onchange="handleLogoSelect(this)">
+        </div>
+
+        <button id="uploadBtn" onclick="uploadFiles()" disabled
+                class="w-full py-3 rounded-xl font-semibold text-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed bg-accent hover:bg-accent/80 text-white">
+          Upload & Analyze
+        </button>
+        <div id="uploadProgress" class="hidden text-center text-gray-400 text-sm">
+          <span class="pulse">Uploading and analyzing slides...</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ STEP 2: Module Split ═══ -->
+    <section id="step2" class="hidden fade-in">
+      <div class="text-center mb-8">
+        <h2 class="text-2xl font-bold mb-2">Choose Module Split</h2>
+        <p class="text-gray-400">We found <span id="totalSlidesCount" class="text-accent font-bold"></span> slides. Choose how to organize them into modules.</p>
+      </div>
+
+      <div class="max-w-3xl mx-auto">
+        <!-- Slide Preview -->
+        <div class="bg-surface rounded-xl border border-border p-4 mb-6 max-h-48 overflow-y-auto">
+          <h3 class="text-sm font-medium text-gray-400 mb-2">Slide Overview</h3>
+          <div id="slidesPreview" class="space-y-1"></div>
+        </div>
+
+        <!-- Split Options -->
+        <div id="splitOptions" class="grid grid-cols-2 gap-4 mb-6"></div>
+
+        <button id="startPipelineBtn" onclick="startPipeline()" disabled
+                class="w-full py-3 rounded-xl font-semibold text-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed bg-accent hover:bg-accent/80 text-white">
+          Start Processing
+        </button>
+      </div>
+    </section>
+
+    <!-- ═══ STEP 3: Processing ═══ -->
+    <section id="step3" class="hidden fade-in">
+      <div class="text-center mb-8">
+        <h2 class="text-2xl font-bold mb-2">Processing Your Presentation</h2>
+        <p class="text-gray-400">Running AI agents to transform your slides</p>
+      </div>
+
+      <div class="max-w-2xl mx-auto">
+        <!-- Progress Bar -->
+        <div class="bg-bg rounded-full h-3 mb-8 border border-border">
+          <div id="progressBar" class="progress-bar bg-accent h-full rounded-full" style="width: 0%"></div>
+        </div>
+
+        <!-- Phase List -->
+        <div class="space-y-3">
+          <div id="phase_ingestion" class="phase-item flex items-center gap-4 bg-surface rounded-xl border border-border p-4">
+            <div class="phase-icon w-8 h-8 rounded-full bg-bg border border-border flex items-center justify-center text-sm">📥</div>
+            <div class="flex-1">
+              <div class="font-medium text-sm">Slide Ingestion</div>
+              <div class="phase-msg text-xs text-gray-500">Waiting...</div>
+            </div>
+            <div class="phase-status text-xs text-gray-500">●</div>
+          </div>
+          <div id="phase_module_structure" class="phase-item flex items-center gap-4 bg-surface rounded-xl border border-border p-4">
+            <div class="phase-icon w-8 h-8 rounded-full bg-bg border border-border flex items-center justify-center text-sm">🏗️</div>
+            <div class="flex-1">
+              <div class="font-medium text-sm">Title, Agenda & Structure</div>
+              <div class="phase-msg text-xs text-gray-500">Waiting...</div>
+            </div>
+            <div class="phase-status text-xs text-gray-500">●</div>
+          </div>
+          <div id="phase_design" class="phase-item flex items-center gap-4 bg-surface rounded-xl border border-border p-4">
+            <div class="phase-icon w-8 h-8 rounded-full bg-bg border border-border flex items-center justify-center text-sm">🎨</div>
+            <div class="flex-1">
+              <div class="font-medium text-sm">Design, Theme & Logo</div>
+              <div class="phase-msg text-xs text-gray-500">Waiting...</div>
+            </div>
+            <div class="phase-status text-xs text-gray-500">●</div>
+          </div>
+          <div id="phase_overflow" class="phase-item flex items-center gap-4 bg-surface rounded-xl border border-border p-4">
+            <div class="phase-icon w-8 h-8 rounded-full bg-bg border border-border flex items-center justify-center text-sm">📐</div>
+            <div class="flex-1">
+              <div class="font-medium text-sm">Overflow Detection</div>
+              <div class="phase-msg text-xs text-gray-500">Waiting...</div>
+            </div>
+            <div class="phase-status text-xs text-gray-500">●</div>
+          </div>
+          <div id="phase_gap_analysis" class="phase-item flex items-center gap-4 bg-surface rounded-xl border border-border p-4">
+            <div class="phase-icon w-8 h-8 rounded-full bg-bg border border-border flex items-center justify-center text-sm">🔍</div>
+            <div class="flex-1">
+              <div class="font-medium text-sm">Content Gap Analysis</div>
+              <div class="phase-msg text-xs text-gray-500">Waiting...</div>
+            </div>
+            <div class="phase-status text-xs text-gray-500">●</div>
+          </div>
+          <div id="phase_speaker_notes" class="phase-item flex items-center gap-4 bg-surface rounded-xl border border-border p-4">
+            <div class="phase-icon w-8 h-8 rounded-full bg-bg border border-border flex items-center justify-center text-sm">🎤</div>
+            <div class="flex-1">
+              <div class="font-medium text-sm">Speaker Notes Generation</div>
+              <div class="phase-msg text-xs text-gray-500">Waiting...</div>
+            </div>
+            <div class="phase-status text-xs text-gray-500">●</div>
+          </div>
+        </div>
+
+        <!-- Live Log -->
+        <div class="mt-6 bg-bg rounded-xl border border-border p-4 max-h-32 overflow-y-auto" id="liveLog">
+          <p class="text-xs text-gray-500 font-mono">Pipeline started...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ STEP 4: Review Notes ═══ -->
+    <section id="step4" class="hidden fade-in">
+      <div class="text-center mb-6">
+        <h2 class="text-2xl font-bold mb-2">Review Speaker Notes</h2>
+        <p class="text-gray-400">Review, edit, or regenerate the AI-generated narrator notes for each slide</p>
+      </div>
+
+      <div class="max-w-4xl mx-auto">
+        <div id="notesContainer" class="space-y-4"></div>
+
+        <div class="mt-8 flex gap-4">
+          <button onclick="approveAllNotes()"
+                  class="flex-1 py-3 rounded-xl font-semibold text-lg bg-success hover:bg-success/80 text-white transition-all">
+            ✓ Approve All Notes & Continue
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ STEP 5: Voice Settings & Generate ═══ -->
+    <section id="step5" class="hidden fade-in">
+      <div id="voiceSettingsPanel">
+        <div class="text-center mb-8">
+          <h2 class="text-2xl font-bold mb-2">Voice & Video Settings</h2>
+          <p class="text-gray-400">Choose the narrator voice and presentation duration</p>
+        </div>
+
+        <div class="max-w-2xl mx-auto space-y-6">
+          <!-- Voice Selection -->
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-3">Narrator Voice</label>
+            <div id="voiceGrid" class="grid grid-cols-3 gap-3"></div>
+          </div>
+
+          <!-- Voice Preview -->
+          <div class="bg-surface rounded-xl border border-border p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-sm text-gray-400">Selected: <span id="selectedVoiceName" class="text-accent font-medium">Guy (Male, US)</span></span>
+              <button onclick="previewVoice()" class="text-xs bg-accent/20 text-accent px-3 py-1 rounded-lg hover:bg-accent/30 transition-all">
+                ▶ Preview Voice
+              </button>
+            </div>
+            <audio id="voicePreviewAudio" class="hidden w-full mt-2" controls></audio>
+          </div>
+
+          <!-- Duration -->
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">Target Presentation Duration</label>
+            <div class="flex gap-3">
+              <button onclick="setDuration(5)" class="dur-btn flex-1 py-3 rounded-xl border border-border bg-surface text-gray-300 hover:border-accent/50 transition-all text-sm font-medium">
+                5 min
+              </button>
+              <button onclick="setDuration(10)" class="dur-btn flex-1 py-3 rounded-xl border-2 border-accent bg-accent/10 text-accent font-medium text-sm">
+                10 min <span class="text-[10px] block text-gray-400">recommended</span>
+              </button>
+              <button onclick="setDuration(15)" class="dur-btn flex-1 py-3 rounded-xl border border-border bg-surface text-gray-300 hover:border-accent/50 transition-all text-sm font-medium">
+                15 min
+              </button>
+              <button onclick="setDuration(0)" class="dur-btn flex-1 py-3 rounded-xl border border-border bg-surface text-gray-300 hover:border-accent/50 transition-all text-sm font-medium">
+                Custom
+              </button>
+            </div>
+            <input type="number" id="customDuration" class="hidden mt-3 w-full px-4 py-2 bg-bg border border-border rounded-xl text-white"
+                   placeholder="Enter duration in minutes" min="1" max="60">
+          </div>
+
+          <button onclick="startGeneration()"
+                  class="w-full py-4 rounded-xl font-semibold text-lg bg-accent hover:bg-accent/80 text-white transition-all">
+            🎬 Generate Narrated Video
+          </button>
+        </div>
+      </div>
+
+      <!-- Generation Progress (replaces settings panel) -->
+      <div id="generationProgress" class="hidden">
+        <div class="text-center mb-8">
+          <h2 class="text-2xl font-bold mb-2">Generating Your Video</h2>
+          <p class="text-gray-400">Creating narration and compositing video</p>
+        </div>
+
+        <div class="max-w-2xl mx-auto">
+          <div class="bg-bg rounded-full h-3 mb-8 border border-border">
+            <div id="genProgressBar" class="progress-bar bg-accent h-full rounded-full" style="width: 0%"></div>
+          </div>
+
+          <div class="space-y-3">
+            <div id="p1_pronunciation" class="phase-item flex items-center gap-4 bg-surface rounded-xl border border-border p-4">
+              <div class="phase-icon w-8 h-8 rounded-full bg-bg border border-border flex items-center justify-center text-sm">📖</div>
+              <div class="flex-1">
+                <div class="font-medium text-sm">Pronunciation Check</div>
+                <div class="phase-msg text-xs text-gray-500">Waiting...</div>
+              </div>
+              <div class="phase-status text-xs text-gray-500">●</div>
+            </div>
+            <div id="p1_voice_over" class="phase-item flex items-center gap-4 bg-surface rounded-xl border border-border p-4">
+              <div class="phase-icon w-8 h-8 rounded-full bg-bg border border-border flex items-center justify-center text-sm">🔊</div>
+              <div class="flex-1">
+                <div class="font-medium text-sm">Voice-Over Generation</div>
+                <div class="phase-msg text-xs text-gray-500">Waiting...</div>
+              </div>
+              <div class="phase-status text-xs text-gray-500">●</div>
+            </div>
+            <div id="p1_transcript_qa" class="phase-item flex items-center gap-4 bg-surface rounded-xl border border-border p-4">
+              <div class="phase-icon w-8 h-8 rounded-full bg-bg border border-border flex items-center justify-center text-sm">✅</div>
+              <div class="flex-1">
+                <div class="font-medium text-sm">Transcript QA</div>
+                <div class="phase-msg text-xs text-gray-500">Waiting...</div>
+              </div>
+              <div class="phase-status text-xs text-gray-500">●</div>
+            </div>
+            <div id="p1_video" class="phase-item flex items-center gap-4 bg-surface rounded-xl border border-border p-4">
+              <div class="phase-icon w-8 h-8 rounded-full bg-bg border border-border flex items-center justify-center text-sm">🎬</div>
+              <div class="flex-1">
+                <div class="font-medium text-sm">Video Composition</div>
+                <div class="phase-msg text-xs text-gray-500">Waiting...</div>
+              </div>
+              <div class="phase-status text-xs text-gray-500">●</div>
+            </div>
+            <div id="p1_review" class="phase-item flex items-center gap-4 bg-surface rounded-xl border border-border p-4">
+              <div class="phase-icon w-8 h-8 rounded-full bg-bg border border-border flex items-center justify-center text-sm">📋</div>
+              <div class="flex-1">
+                <div class="font-medium text-sm">Review Report</div>
+                <div class="phase-msg text-xs text-gray-500">Waiting...</div>
+              </div>
+              <div class="phase-status text-xs text-gray-500">●</div>
+            </div>
+          </div>
+
+          <div class="mt-6 bg-bg rounded-xl border border-border p-4 max-h-32 overflow-y-auto" id="genLog">
+            <p class="text-xs text-gray-500 font-mono">Generation started...</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ STEP 6: Download ═══ -->
+    <section id="step6" class="hidden fade-in">
+      <div class="text-center mb-8">
+        <div class="text-6xl mb-4">🎉</div>
+        <h2 class="text-2xl font-bold mb-2">Your Video is Ready!</h2>
+        <p class="text-gray-400">Pipeline complete — download your narrated presentation video</p>
+      </div>
+
+      <div class="max-w-2xl mx-auto">
+        <!-- Video Preview Card -->
+        <div class="bg-surface rounded-2xl border border-border overflow-hidden mb-6">
+          <div class="bg-gradient-to-r from-accent/20 to-accent2/20 p-8 text-center">
+            <div class="text-5xl mb-4">🎬</div>
+            <h3 class="text-xl font-bold mb-1" id="downloadFilename"></h3>
+            <p class="text-gray-400 text-sm" id="downloadSize"></p>
+          </div>
+          <div class="p-6 space-y-4">
+            <a id="downloadVideoLink" href="#"
+               class="block w-full py-3 rounded-xl font-semibold text-lg bg-accent hover:bg-accent/80 text-white text-center transition-all">
+              ⬇ Download Video (.mp4)
+            </a>
+            <a id="downloadPptxLink" href="#"
+               class="block w-full py-3 rounded-xl font-semibold text-lg bg-surface border border-border hover:border-accent/50 text-gray-300 text-center transition-all">
+              ⬇ Download Themed PPTX
+            </a>
+          </div>
+        </div>
+
+        <!-- Review Summary -->
+        <div id="reviewSummary" class="bg-surface rounded-xl border border-border p-6">
+          <h3 class="font-bold text-sm text-gray-300 mb-3">Review Summary</h3>
+          <div class="grid grid-cols-4 gap-3" id="reviewStats"></div>
+        </div>
+
+        <!-- New Presentation -->
+        <div class="mt-6 text-center">
+          <button onclick="location.reload()" class="text-accent hover:text-accent/80 text-sm font-medium transition-all">
+            ← Process Another Presentation
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ─── State ───
+    let sessionId = null;
+    let selectedSplit = 20;
+    let selectedVoice = 'en-US-GuyNeural';
+    let targetDuration = 10;
+
+    // ─── Step Navigation ───
+    function showStep(n) {
+      for (let i = 1; i <= 6; i++) {
+        document.getElementById(`step${i}`).classList.toggle('hidden', i !== n);
+        const ind = document.getElementById(`step${i}Ind`);
+        if (i < n) {
+          ind.className = 'step-indicator flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-success/20 text-success border border-success/30';
+          ind.querySelector('span').className = 'w-5 h-5 rounded-full bg-success text-white flex items-center justify-center text-[10px] font-bold';
+        } else if (i === n) {
+          ind.className = 'step-indicator active flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-accent/20 text-accent border border-accent/30';
+          ind.querySelector('span').className = 'w-5 h-5 rounded-full bg-accent text-white flex items-center justify-center text-[10px] font-bold';
+        } else {
+          ind.className = 'step-indicator flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-bg text-gray-500 border border-border';
+          ind.querySelector('span').className = 'w-5 h-5 rounded-full bg-bg text-gray-500 flex items-center justify-center text-[10px] font-bold border border-border';
+        }
+      }
+    }
+
+    // ─── Step 1: Upload ───
+    function handlePptxSelect(input) {
+      const file = input.files[0];
+      if (file) {
+        document.getElementById('pptxPlaceholder').classList.add('hidden');
+        document.getElementById('pptxSelected').classList.remove('hidden');
+        document.getElementById('pptxFileName').textContent = file.name;
+        document.getElementById('pptxFileSize').textContent = (file.size / 1024 / 1024).toFixed(1) + ' MB';
+        document.getElementById('uploadBtn').disabled = false;
+      }
+    }
+
+    function handleRefSelect(input) {
+      const file = input.files[0];
+      if (file) {
+        document.getElementById('refPlaceholder').classList.add('hidden');
+        document.getElementById('refSelected').classList.remove('hidden');
+        document.getElementById('refFileName').textContent = file.name;
+      }
+    }
+
+    function handleLogoSelect(input) {
+      const file = input.files[0];
+      if (file) {
+        document.getElementById('logoPlaceholder').classList.add('hidden');
+        document.getElementById('logoSelected').classList.remove('hidden');
+        document.getElementById('logoFileName').textContent = file.name;
+        // Show image preview
+        const reader = new FileReader();
+        reader.onload = e => { document.getElementById('logoPreviewImg').src = e.target.result; };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    // Drag & drop
+    ['pptxDropZone', 'refDropZone', 'logoDropZone'].forEach(id => {
+      const zone = document.getElementById(id);
+      zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+      zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+      zone.addEventListener('drop', e => {
+        e.preventDefault(); zone.classList.remove('dragover');
+        const inputId = id === 'pptxDropZone' ? 'pptxInput' : id === 'refDropZone' ? 'refInput' : 'logoInput';
+        const input = document.getElementById(inputId);
+        input.files = e.dataTransfer.files;
+        input.dispatchEvent(new Event('change'));
+      });
+    });
+
+    async function uploadFiles() {
+      const pptx = document.getElementById('pptxInput').files[0];
+      if (!pptx) return;
+
+      document.getElementById('uploadBtn').disabled = true;
+      document.getElementById('uploadProgress').classList.remove('hidden');
+
+      const formData = new FormData();
+      formData.append('pptx_file', pptx);
+
+      const ref = document.getElementById('refInput').files[0];
+      if (ref) formData.append('reference_file', ref);
+
+      const logo = document.getElementById('logoInput').files[0];
+      if (logo) formData.append('logo_file', logo);
+
+      try {
+        const res = await fetch('/api/upload', { method: 'POST', body: formData });
+        const data = await res.json();
+
+        if (!res.ok) throw new Error(data.detail || 'Upload failed');
+
+        sessionId = data.session_id;
+        document.getElementById('sessionBadge').classList.remove('hidden');
+        document.getElementById('sessionIdDisplay').textContent = sessionId;
+
+        // Populate step 2
+        document.getElementById('totalSlidesCount').textContent = data.total_slides;
+
+        // Slides preview
+        const preview = document.getElementById('slidesPreview');
+        preview.innerHTML = data.slides_preview.map(s =>
+          `<div class="flex items-center gap-2 text-xs">
+            <span class="text-gray-500 w-8">#${s.index + 1}</span>
+            <span class="text-gray-300">${s.title}</span>
+            ${s.has_notes ? '<span class="text-success">✓ notes</span>' : ''}
+          </div>`
+        ).join('');
+
+        // Split options
+        const opts = document.getElementById('splitOptions');
+        opts.innerHTML = data.suggestions.map(s =>
+          `<div onclick="selectSplit(${s.slides_per_module}, this)" 
+               class="split-opt cursor-pointer p-4 rounded-xl border transition-all
+                      ${s.slides_per_module === 20 ? 'border-accent bg-accent/10' : 'border-border bg-surface hover:border-accent/50'}">
+            <div class="text-lg font-bold ${s.slides_per_module === 20 ? 'text-accent' : 'text-white'}">${s.label}</div>
+            <div class="text-xs text-gray-500 mt-1">${s.slides_per_module} slides per module</div>
+          </div>`
+        ).join('');
+
+        document.getElementById('startPipelineBtn').disabled = false;
+        showStep(2);
+
+      } catch (err) {
+        alert('Upload failed: ' + err.message);
+        document.getElementById('uploadBtn').disabled = false;
+      }
+
+      document.getElementById('uploadProgress').classList.add('hidden');
+    }
+
+    // ─── Step 2: Module Split ───
+    function selectSplit(size, el) {
+      selectedSplit = size;
+      document.querySelectorAll('.split-opt').forEach(e => {
+        e.className = e.className.replace(/border-accent bg-accent\/10/g, 'border-border bg-surface hover:border-accent/50');
+        e.querySelector('.text-lg').classList.remove('text-accent'); e.querySelector('.text-lg').classList.add('text-white');
+      });
+      el.className = el.className.replace(/border-border bg-surface hover:border-accent\/50/g, 'border-accent bg-accent/10');
+      el.querySelector('.text-lg').classList.remove('text-white'); el.querySelector('.text-lg').classList.add('text-accent');
+    }
+
+    async function startPipeline() {
+      document.getElementById('startPipelineBtn').disabled = true;
+      showStep(3);
+
+      await fetch('/api/start-pipeline', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: sessionId, max_per_group: selectedSplit, min_per_group: Math.max(5, selectedSplit - 5) }),
+      });
+
+      // Start SSE progress
+      listenProgress('progressBar', 'liveLog', 'phase_', async () => {
+        // P0 complete — load notes
+        await loadNotes();
+        showStep(4);
+      });
+    }
+
+    function listenProgress(barId, logId, phasePrefix, onComplete) {
+      const evtSource = new EventSource(`/api/progress/${sessionId}`);
+      evtSource.onmessage = (e) => {
+        const data = JSON.parse(e.data);
+
+        // Update progress bar
+        if (data.progress >= 0) {
+          document.getElementById(barId).style.width = data.progress + '%';
+        }
+
+        // Update phase indicators
+        const phaseEl = document.getElementById(`${phasePrefix}${data.phase}`);
+        if (phaseEl) {
+          const msg = phaseEl.querySelector('.phase-msg');
+          const status = phaseEl.querySelector('.phase-status');
+          msg.textContent = data.message;
+
+          if (data.status === 'running') {
+            status.innerHTML = '<span class="pulse text-accent">⟳</span>';
+            phaseEl.classList.add('border-accent/30');
+          } else if (data.status === 'complete') {
+            status.innerHTML = '<span class="text-success">✓</span>';
+            phaseEl.classList.remove('border-accent/30');
+            phaseEl.classList.add('border-success/30');
+            msg.classList.remove('text-gray-500'); msg.classList.add('text-success');
+          } else if (data.status === 'skipped') {
+            status.innerHTML = '<span class="text-gray-500">—</span>';
+            msg.classList.add('text-gray-500');
+          } else if (data.status === 'error') {
+            status.innerHTML = '<span class="text-danger">✗</span>';
+            msg.classList.add('text-danger');
+          }
+        }
+
+        // Log
+        const log = document.getElementById(logId);
+        const line = document.createElement('p');
+        line.className = 'text-xs font-mono ' + (data.status === 'error' ? 'text-danger' : 'text-gray-400');
+        line.textContent = `[${data.phase}] ${data.message}`;
+        log.appendChild(line);
+        log.scrollTop = log.scrollHeight;
+
+        // Complete or Error
+        if (data.phase === 'complete') {
+          evtSource.close();
+          if (onComplete) onComplete();
+        } else if (data.phase === 'error') {
+          evtSource.close();
+          // Show error alert — do NOT proceed to next step
+          alert('Pipeline Error\n\n' + data.message + '\n\nPlease reload the page and try again.');
+        }
+      };
+      evtSource.onerror = () => evtSource.close();
+    }
+
+    // ─── Step 4: Review Notes ───
+    async function loadNotes() {
+      const res = await fetch(`/api/notes/${sessionId}`);
+      const data = await res.json();
+
+      const container = document.getElementById('notesContainer');
+
+      // Check how many notes have actual content
+      const notesWithContent = data.notes.filter(n => n.notes && n.notes.trim().length > 0);
+      const emptyCount = data.notes.length - notesWithContent.length;
+
+      let warningHtml = '';
+      if (notesWithContent.length === 0) {
+        warningHtml = `
+          <div class="bg-danger/10 border border-danger/30 rounded-xl p-4 mb-4">
+            <p class="text-danger font-medium">⚠ All speaker notes are empty!</p>
+            <p class="text-gray-400 text-sm mt-1">AI note generation may have failed. You can type notes manually or click "Regenerate" on each slide.</p>
+          </div>`;
+      } else if (emptyCount > 0) {
+        warningHtml = `
+          <div class="bg-warn/10 border border-warn/30 rounded-xl p-4 mb-4">
+            <p class="text-warn font-medium">⚠ ${emptyCount} slide(s) have empty notes</p>
+            <p class="text-gray-400 text-sm mt-1">You can type notes or click "Regenerate" to fill them in.</p>
+          </div>`;
+      }
+
+      container.innerHTML = warningHtml + data.notes.map(n => `
+        <div class="bg-surface rounded-xl border border-border overflow-hidden" id="noteCard${n.index}">
+          <div class="flex items-center justify-between px-4 py-3 border-b border-border bg-bg">
+            <div class="flex items-center gap-3">
+              <span class="text-xs bg-accent/20 text-accent px-2 py-0.5 rounded-full font-bold">Slide ${n.index + 1}</span>
+              <span class="text-sm font-medium text-gray-300">${n.title}</span>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="regenerateNote(${n.index})" class="text-xs bg-warn/20 text-warn px-3 py-1 rounded-lg hover:bg-warn/30 transition-all">
+                ↻ Regenerate
+              </button>
+            </div>
+          </div>
+          ${n.content_preview ? `<div class="px-4 py-2 text-xs text-gray-500 border-b border-border/50"><strong>Content:</strong> ${n.content_preview}</div>` : ''}
+          <div class="p-4">
+            <textarea id="notes_${n.index}" rows="4" 
+                      class="w-full bg-bg border border-border rounded-lg p-3 text-sm text-gray-300 resize-y"
+                      onchange="markNoteEdited(${n.index})">${n.notes}</textarea>
+            <div id="noteSaveStatus_${n.index}" class="hidden text-xs text-success mt-1">✓ Saved</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function markNoteEdited(idx) {
+      // Auto-save on edit
+      const notes = document.getElementById(`notes_${idx}`).value;
+      fetch('/api/notes/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: sessionId, slide_index: idx, notes }),
+      }).then(() => {
+        const status = document.getElementById(`noteSaveStatus_${idx}`);
+        status.classList.remove('hidden');
+        setTimeout(() => status.classList.add('hidden'), 2000);
+      });
+    }
+
+    async function regenerateNote(idx) {
+      const btn = event.target;
+      btn.textContent = '⟳ Generating...';
+      btn.disabled = true;
+
+      try {
+        const res = await fetch('/api/notes/regenerate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: sessionId, slide_index: idx }),
+        });
+        const data = await res.json();
+        document.getElementById(`notes_${idx}`).value = data.notes;
+      } catch (err) {
+        alert('Regeneration failed: ' + err.message);
+      }
+
+      btn.textContent = '↻ Regenerate';
+      btn.disabled = false;
+    }
+
+    async function approveAllNotes() {
+      // Save any unsaved edits first
+      const textareas = document.querySelectorAll('[id^="notes_"]');
+
+      // Check if any notes have content
+      let hasContent = false;
+      for (const ta of textareas) {
+        if (ta.value && ta.value.trim().length > 0) { hasContent = true; break; }
+      }
+
+      if (!hasContent) {
+        const proceed = confirm(
+          'WARNING: All speaker notes are empty!\n\n' +
+          'Without notes, no voice-over audio can be generated and the video will be silent.\n\n' +
+          'Click OK to continue anyway, or Cancel to go back and add notes.'
+        );
+        if (!proceed) return;
+      }
+
+      // Send each textarea value to the server
+      for (const ta of textareas) {
+        const idx = parseInt(ta.id.replace('notes_', ''));
+        await fetch('/api/notes/update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: sessionId, slide_index: idx, notes: ta.value }),
+        });
+      }
+
+      await fetch('/api/notes/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: sessionId }),
+      });
+
+      loadVoices();
+      showStep(5);
+    }
+
+    // ─── Step 5: Voice Settings ───
+    async function loadVoices() {
+      const res = await fetch('/api/voices');
+      const data = await res.json();
+
+      const grid = document.getElementById('voiceGrid');
+      grid.innerHTML = data.voices.map(v => `
+        <div onclick="selectVoice('${v.id}', '${v.name} (${v.gender}, ${v.accent})', this)"
+             class="voice-opt cursor-pointer p-3 rounded-xl border text-center transition-all
+                    ${v.id === 'en-US-GuyNeural' ? 'border-accent bg-accent/10' : 'border-border bg-surface hover:border-accent/50'}">
+          <div class="text-lg mb-1">${v.gender === 'Male' ? '👨' : '👩'}</div>
+          <div class="text-sm font-medium ${v.id === 'en-US-GuyNeural' ? 'text-accent' : 'text-white'}">${v.name}</div>
+          <div class="text-[10px] text-gray-500">${v.gender} · ${v.accent}</div>
+        </div>
+      `).join('');
+    }
+
+    function selectVoice(id, label, el) {
+      selectedVoice = id;
+      document.getElementById('selectedVoiceName').textContent = label;
+      document.querySelectorAll('.voice-opt').forEach(e => {
+        e.className = e.className.replace(/border-accent bg-accent\/10/g, 'border-border bg-surface hover:border-accent/50');
+        e.querySelector('.text-sm').classList.remove('text-accent'); e.querySelector('.text-sm').classList.add('text-white');
+      });
+      el.className = el.className.replace(/border-border bg-surface hover:border-accent\/50/g, 'border-accent bg-accent/10');
+      el.querySelector('.text-sm').classList.remove('text-white'); el.querySelector('.text-sm').classList.add('text-accent');
+    }
+
+    function setDuration(mins) {
+      document.querySelectorAll('.dur-btn').forEach(b => {
+        b.className = 'dur-btn flex-1 py-3 rounded-xl border border-border bg-surface text-gray-300 hover:border-accent/50 transition-all text-sm font-medium';
+      });
+      if (mins === 0) {
+        document.getElementById('customDuration').classList.remove('hidden');
+        event.target.className = 'dur-btn flex-1 py-3 rounded-xl border-2 border-accent bg-accent/10 text-accent font-medium text-sm';
+        targetDuration = 10;
+      } else {
+        document.getElementById('customDuration').classList.add('hidden');
+        targetDuration = mins;
+        event.target.className = 'dur-btn flex-1 py-3 rounded-xl border-2 border-accent bg-accent/10 text-accent font-medium text-sm';
+      }
+    }
+
+    async function startGeneration() {
+      const custom = document.getElementById('customDuration');
+      if (!custom.classList.contains('hidden') && custom.value) {
+        targetDuration = parseInt(custom.value) || 10;
+      }
+
+      document.getElementById('voiceSettingsPanel').classList.add('hidden');
+      document.getElementById('generationProgress').classList.remove('hidden');
+
+      // Reset progress events on server
+      await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: sessionId, voice_id: selectedVoice, target_duration_min: targetDuration }),
+      });
+
+      listenProgress('genProgressBar', 'genLog', 'p1_', async () => {
+        // Load final status
+        const res = await fetch(`/api/status/${sessionId}`);
+        const status = await res.json();
+
+        document.getElementById('downloadFilename').textContent = status.filename?.replace('.pptx', '_narrated.mp4') || 'presentation.mp4';
+        document.getElementById('downloadSize').textContent = status.video_size_mb ? `${status.video_size_mb} MB` : '';
+
+        const videoLink = document.getElementById('downloadVideoLink');
+        if (status.video_ready) {
+          videoLink.href = `/api/download/${sessionId}/video`;
+          videoLink.textContent = '⬇ Download Video (.mp4)';
+          videoLink.classList.remove('opacity-50', 'cursor-not-allowed');
+        } else {
+          videoLink.href = '#';
+          videoLink.textContent = '⚠ Video unavailable — download themed PPTX below';
+          videoLink.classList.add('opacity-50', 'cursor-not-allowed');
+          videoLink.onclick = (e) => { e.preventDefault(); alert('Video generation encountered an issue. Please download the themed PPTX instead.'); };
+        }
+
+        document.getElementById('downloadPptxLink').href = `/api/download/${sessionId}/pptx`;
+
+        if (status.review_summary) {
+          const rs = status.review_summary;
+          document.getElementById('reviewStats').innerHTML = `
+            <div class="bg-bg rounded-lg p-3 text-center"><div class="text-2xl font-bold text-white">${rs.total_flags}</div><div class="text-[10px] text-gray-500 mt-1">Total Flags</div></div>
+            <div class="bg-bg rounded-lg p-3 text-center"><div class="text-2xl font-bold text-danger">${rs.critical}</div><div class="text-[10px] text-gray-500 mt-1">Critical</div></div>
+            <div class="bg-bg rounded-lg p-3 text-center"><div class="text-2xl font-bold text-warn">${rs.warning}</div><div class="text-[10px] text-gray-500 mt-1">Warnings</div></div>
+            <div class="bg-bg rounded-lg p-3 text-center"><div class="text-2xl font-bold text-accent2">${rs.info}</div><div class="text-[10px] text-gray-500 mt-1">Info</div></div>
+          `;
+        }
+
+        showStep(6);
+      });
+    }
+
+    // Voice preview
+    async function previewVoice() {
+      const audio = document.getElementById('voicePreviewAudio');
+      const btn = event.target;
+      btn.textContent = '⏳ Loading...';
+      btn.disabled = true;
+
+      try {
+        audio.src = `/api/voice-preview/${encodeURIComponent(selectedVoice)}`;
+        audio.classList.remove('hidden');
+        audio.load();
+        await audio.play();
+      } catch (err) {
+        console.error('Preview failed:', err);
+      }
+
+      btn.textContent = '▶ Preview Voice';
+      btn.disabled = false;
+    }
+  </script>
+</body>
+</html>

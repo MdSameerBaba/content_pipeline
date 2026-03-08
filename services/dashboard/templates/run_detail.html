@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Run {{ run_id }} — AI Content Pipeline</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', system-ui, sans-serif; background: #0f172a; color: #e2e8f0; }
+    </style>
+</head>
+<body class="min-h-screen">
+    <!-- Header -->
+    <header class="bg-slate-800 border-b border-slate-700 px-8 py-5">
+        <div class="flex items-center gap-3">
+            <a href="/" class="text-slate-400 hover:text-white text-sm">← Back</a>
+            <span class="text-slate-600">|</span>
+            <span class="text-2xl">⚡</span>
+            <div>
+                <h1 class="text-lg font-bold text-white">Run: <span class="text-indigo-400 font-mono">{{ run_id }}</span></h1>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-8 py-8">
+
+        <!-- Pipeline State -->
+        <section class="mb-8">
+            <h2 class="text-lg font-semibold mb-4 text-slate-300">Pipeline Progress</h2>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {% for stage, info in state.items() %}
+                <div class="bg-slate-800 border border-slate-700 rounded-lg p-4">
+                    <div class="text-xs text-slate-500 uppercase tracking-wider mb-1">{{ stage }}</div>
+                    <div class="text-sm text-green-400">✓ Complete</div>
+                    <div class="text-xs text-slate-500 mt-1">{{ info.timestamp[:19] if info.timestamp else '' }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <!-- Slide Groups -->
+        {% if groups %}
+        <section class="mb-8">
+            <h2 class="text-lg font-semibold mb-4 text-slate-300">Slide Groups</h2>
+            <div class="space-y-4">
+                {% for group in groups %}
+                <div class="bg-slate-800 border border-slate-700 rounded-lg p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <span class="font-semibold text-white">{{ group.title }}</span>
+                            <span class="text-sm text-slate-500 ml-2">({{ group.slide_count }} slides)</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            {% set approval = run_state.get(group.group_id, {}) %}
+                            {% if approval.get('status') == 'approved' %}
+                                <span class="text-xs px-3 py-1 rounded-full bg-green-900 text-green-300 font-semibold">✓ Approved</span>
+                            {% elif approval.get('status') == 'rejected' %}
+                                <span class="text-xs px-3 py-1 rounded-full bg-red-900 text-red-300 font-semibold">✗ Rejected</span>
+                            {% else %}
+                                <form method="post" action="/approve/{{ run_id }}/{{ group.group_id }}" class="inline">
+                                    <button type="submit" class="text-xs px-3 py-1 rounded-full bg-green-800 text-green-200 hover:bg-green-700 font-semibold cursor-pointer">
+                                        Approve
+                                    </button>
+                                </form>
+                                <form method="post" action="/reject/{{ run_id }}/{{ group.group_id }}" class="inline">
+                                    <button type="submit" class="text-xs px-3 py-1 rounded-full bg-red-800 text-red-200 hover:bg-red-700 font-semibold cursor-pointer">
+                                        Reject
+                                    </button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Slides list -->
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                        {% for slide in group.slides %}
+                        <div class="bg-slate-900 rounded px-3 py-2 text-xs">
+                            <span class="text-slate-500">#{{ slide.index }}</span>
+                            <span class="text-slate-300 ml-1">{{ slide.title[:30] }}{% if slide.title|length > 30 %}...{% endif %}</span>
+                            <span class="text-indigo-400 ml-1">[{{ slide.type }}]</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    {% if approval.get('notes') %}
+                    <div class="mt-3 text-sm text-red-300 bg-red-900/30 rounded p-3">
+                        <strong>Rejection notes:</strong> {{ approval.notes }}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
+        <!-- Gap Report -->
+        {% if gap_report %}
+        <section class="mb-8">
+            <h2 class="text-lg font-semibold mb-4 text-slate-300">Content Gap Report</h2>
+            <div class="bg-slate-800 border border-slate-700 rounded-lg p-5">
+                <div class="grid grid-cols-3 gap-4 mb-4">
+                    <div class="text-center">
+                        <div class="text-2xl font-bold text-green-400">{{ gap_report.coverage_score }}%</div>
+                        <div class="text-xs text-slate-500">Coverage</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-2xl font-bold text-indigo-400">{{ gap_report.covered_topics|length }}</div>
+                        <div class="text-xs text-slate-500">Covered Topics</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-2xl font-bold text-red-400">{{ gap_report.missing_topics|length }}</div>
+                        <div class="text-xs text-slate-500">Missing Topics</div>
+                    </div>
+                </div>
+
+                {% if gap_report.missing_topics %}
+                <h3 class="text-sm font-semibold text-red-400 mb-2">Missing Topics</h3>
+                <div class="space-y-1 max-h-48 overflow-y-auto">
+                    {% for topic in gap_report.missing_topics %}
+                    <div class="text-xs text-slate-400 bg-slate-900 rounded px-3 py-1.5">
+                        <span class="text-red-400 mr-1">✗</span> {{ topic[:100] }}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {% if gap_report.suggested_slides %}
+                <h3 class="text-sm font-semibold text-indigo-400 mt-4 mb-2">Suggested New Slides</h3>
+                <div class="space-y-2">
+                    {% for slide in gap_report.suggested_slides %}
+                    <div class="bg-slate-900 rounded p-3">
+                        <div class="text-sm font-semibold text-white">{{ slide.title }}</div>
+                        <ul class="mt-1 text-xs text-slate-400">
+                            {% for point in slide.key_points %}
+                            <li>• {{ point }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </section>
+        {% endif %}
+
+        <!-- Files -->
+        <section class="mb-8">
+            <h2 class="text-lg font-semibold mb-4 text-slate-300">Output Files</h2>
+            <div class="bg-slate-800 border border-slate-700 rounded-lg overflow-hidden">
+                {% for file in files %}
+                <a href="/download/{{ run_id }}/{{ file.name }}"
+                   class="flex items-center justify-between px-5 py-3 hover:bg-slate-700 border-b border-slate-700 last:border-0 transition-colors">
+                    <div class="flex items-center gap-3">
+                        <span class="text-lg">
+                            {% if file.type == '.pptx' %}📊
+                            {% elif file.type == '.json' %}📋
+                            {% elif file.type == '.mp3' %}🔊
+                            {% else %}📄{% endif %}
+                        </span>
+                        <span class="text-sm text-slate-300">{{ file.name }}</span>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <span class="text-xs text-slate-500">{{ file.size_kb }} KB</span>
+                        <span class="text-xs text-indigo-400">Download ↓</span>
+                    </div>
+                </a>
+                {% endfor %}
+            </div>
+        </section>
+
+    </main>
+</body>
+</html>

@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environment
+.venv/
+venv/
+ENV/
+
+# Environment variables
+.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Outputs & uploads (runtime data)
+outputs/
+uploads/
+chroma_db/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Node (Tailwind build tooling)
+node_modules/
+services/webapp/node_modules/
+package-lock.json
+services/webapp/package-lock.json
+
+# Pytest
+.pytest_cache/
+htmlcov/
+.coverage
+
+# Temp files
+*.tmp
+*.log
